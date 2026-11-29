@@ -2,7 +2,7 @@ return {
 	-- Rust
 	{
 		"mrcjkb/rustaceanvim",
-		version = "^6", -- Recommended
+		version = "^9", -- Recommended; v9 needs Neovim 0.12 and drops the deprecated LSP calls
 		lazy = false,
 	},
 	{
