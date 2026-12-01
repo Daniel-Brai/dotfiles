@@ -24,6 +24,7 @@ require("lazy").setup({
 	require("plugins.lsp"),
 	require("plugins.lsp-utils"),
 	require("plugins.tla"),
+	require("plugins.rocq"),
 	require("plugins.dap"),
 	require("plugins.misc"),
 })

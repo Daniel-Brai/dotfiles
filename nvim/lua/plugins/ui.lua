@@ -131,6 +131,14 @@ return {
 								return vim.bo.filetype == "c" or vim.bo.filetype == "cpp"
 							end,
 						},
+						{
+							function()
+								return require("rocq-tools").statusline()
+							end,
+							cond = function()
+								return vim.bo.filetype == "rocq"
+							end,
+						},
 						{ "encoding", cond = hide_in_width },
 						{ "filetype", cond = hide_in_width },
 					},

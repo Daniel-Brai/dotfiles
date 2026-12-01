@@ -20,15 +20,10 @@ functions.keymap(
 	functions.merge(opts, { desc = "Save Current File (No Formatting)" })
 )
 
+-- Restart Neovim in place so config changes load, keeping open files and splits
 functions.keymap("<leader>rv", function()
-	for name, _ in pairs(package.loaded) do
-		if name:match("^plugins") or name:match("^config") then
-			package.loaded[name] = nil
-		end
-	end
-	dofile(vim.env.MYVIMRC)
-	vim.notify("Config reloaded!", vim.log.levels.INFO)
-end, "n", { desc = "Reload config" })
+	require("core.html_preview").restart()
+end, "n", { desc = "Restart Neovim to reload config" })
 
 -- Quit file
 functions.keymap("<C-q>", "<cmd> q <CR>", "n", functions.merge(opts, { desc = "[Q]uit File" }))
@@ -88,6 +83,14 @@ functions.keymap("<leader>to", ":tabnew<CR>", "n", functions.merge(opts, { desc 
 functions.keymap("<leader>tx", ":tabclose<CR>", "n", functions.merge(opts, { desc = "[C]lose [T]ab" }))
 functions.keymap("<leader>tn", ":tabn<CR>", "n", functions.merge(opts, { desc = "Go To [N]ext [T]ab" }))
 functions.keymap("<leader>tp", ":tabp<CR>", "n", functions.merge(opts, { desc = "Go To [P]revious [T]ab" }))
+
+-- Live preview of HTML, or Markdown as GitHub renders it, in a Neovim split or in a tmux pane
+functions.keymap("<leader>pv", function()
+	require("core.html_preview").toggle("window")
+end, "n", functions.merge(opts, { desc = "[P]re[v]iew HTML/Markdown in a split (toggle)" }))
+functions.keymap("<leader>pt", function()
+	require("core.html_preview").toggle("pane")
+end, "n", functions.merge(opts, { desc = "[P]review HTML/Markdown in a [t]mux pane (toggle)" }))
 
 -- Toggle line wrapping
 functions.keymap("<leader>lw", "<cmd>set wrap!<CR>", "n", functions.merge(opts, { desc = "Toggle [L]ine [W]rap" }))
