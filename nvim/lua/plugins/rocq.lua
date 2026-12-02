@@ -2,7 +2,7 @@
 return {
 	{
 		"Daniel-Brai/rocq-tools.nvim",
-		version = "^0.2",
+		version = "^0.3",
 		-- It loads itself on the first .v buffer
 		lazy = false,
 	},
