@@ -139,6 +139,14 @@ return {
 								return vim.bo.filetype == "rocq"
 							end,
 						},
+						{
+							function()
+								return require("java-tools").statusline()
+							end,
+							cond = function()
+								return package.loaded["java-tools"] ~= nil
+							end,
+						},
 						{ "encoding", cond = hide_in_width },
 						{ "filetype", cond = hide_in_width },
 					},

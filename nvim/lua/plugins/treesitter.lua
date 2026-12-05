@@ -41,6 +41,9 @@ return {
 					"yaml",
 					"vimdoc",
 					"zig",
+					"java",
+					"sql",
+					"properties",
 				},
 				auto_install = true,
 				languages = {
