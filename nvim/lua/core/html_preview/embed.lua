@@ -222,7 +222,8 @@ local function draw()
 		bit.band(bit.rshift(id, 8), 255),
 		bit.band(id, 255)
 	)
-	local out = { "\27[?25l\27[0m\27[H\27[2J" }
+	-- 3J also clears the scrollback: a resize re-wraps the old rows into it, and it would show above the page
+	local out = { "\27[?25l\27[0m\27[H\27[2J\27[3J" }
 	for row = 1, rows do
 		local cells = {}
 		for col = 1, cols do
@@ -524,7 +525,7 @@ end
 
 local function watch(group)
 	map_wheel()
-	-- The image is drawn from the window's first line: keep the window from ever scrolling
+	-- The image fills the terminal's screen, the last lines of the buffer: keep exactly those in view
 	vim.api.nvim_create_autocmd("WinScrolled", {
 		group = group,
 		pattern = tostring(view.win),
@@ -532,8 +533,9 @@ local function watch(group)
 			if view and vim.api.nvim_win_is_valid(view.win) then
 				vim.api.nvim_win_call(view.win, function()
 					local v = vim.fn.winsaveview()
-					if v.topline ~= 1 or v.leftcol ~= 0 then
-						vim.fn.winrestview({ topline = 1, leftcol = 0 })
+					local top = math.max(1, vim.fn.line("$") - vim.api.nvim_win_get_height(0) + 1)
+					if v.topline ~= top or v.leftcol ~= 0 then
+						vim.fn.winrestview({ topline = top, leftcol = 0 })
 					end
 				end)
 			end
@@ -547,9 +549,20 @@ local function watch(group)
 			end
 			view.cell = cell_size(view.tty)
 			local size = window_size()
-			if size.cols ~= view.size.cols or size.rows ~= view.size.rows then
-				send(size_message("size"))
+			if size.cols == view.size.cols and size.rows == view.size.rows then
+				return
 			end
+			-- Redraw the old frame clipped to the new size now, so nothing tears while dragging, and
+			-- send the size once the drag pauses: one re-render instead of one per step
+			view.size = size
+			draw()
+			view.resize_timer = view.resize_timer or uv.new_timer()
+			view.resize_timer:stop()
+			view.resize_timer:start(60, 0, vim.schedule_wrap(function()
+				if view and vim.api.nvim_win_is_valid(view.win) then
+					send(size_message("size"))
+				end
+			end))
 		end,
 	})
 	vim.api.nvim_create_autocmd("BufEnter", {
@@ -589,6 +602,10 @@ function M.close()
 	end
 	local closing = view
 	view = nil
+	if closing.resize_timer then
+		closing.resize_timer:stop()
+		closing.resize_timer:close()
+	end
 	pcall(vim.api.nvim_del_augroup_by_id, closing.group)
 	if closing.process then
 		pcall(closing.process.kill, closing.process, 15)
