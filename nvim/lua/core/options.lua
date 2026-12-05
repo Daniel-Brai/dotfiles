@@ -29,6 +29,7 @@ vim.o.list = false -- Character Display Options
 vim.o.inccommand = "split" -- Preview substitutions live, as you type!
 vim.o.cursorline = true -- Show which line your cursor is on
 vim.o.confirm = true -- Show dialog when an operation fails in a buffer
+vim.o.winborder = "rounded" -- Rounded border around floating windows, like hover docs
 -- vim.opt.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
 vim.opt.listchars = { trail = "·", nbsp = "␣" }
 vim.opt.listchars:append({
