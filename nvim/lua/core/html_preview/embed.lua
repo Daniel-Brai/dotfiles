@@ -234,9 +234,20 @@ local function draw()
 	vim.api.nvim_chan_send(view.chan, table.concat(out))
 end
 
+-- Renaming a buffer leaves its old name behind as an empty listed buffer (a stray tab per page
+-- title). Wipe every preview:// buffer that isn't the live preview.
+local function wipe_stale(keep)
+	for _, b in ipairs(vim.api.nvim_list_bufs()) do
+		if b ~= keep and vim.api.nvim_buf_get_name(b):find("^preview://") and vim.bo[b].buftype == "" then
+			pcall(vim.api.nvim_buf_delete, b, { force = true })
+		end
+	end
+end
+
 local function set_title(text)
 	view.title = text
 	pcall(vim.api.nvim_buf_set_name, view.buf, "preview://" .. text)
+	wipe_stale(view.buf)
 	if vim.api.nvim_win_is_valid(view.win) then
 		local escaped = text:gsub("%%", "%%%%")
 		vim.wo[view.win].statusline = " Preview: " .. escaped
@@ -595,6 +606,7 @@ function M.close()
 	if vim.api.nvim_buf_is_valid(closing.buf) then
 		pcall(vim.api.nvim_buf_delete, closing.buf, { force = true })
 	end
+	wipe_stale(nil)
 end
 
 local function exit_handler(token)
