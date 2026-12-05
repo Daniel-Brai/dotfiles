@@ -51,9 +51,18 @@ return {
 		"nvim-lualine/lualine.nvim",
 		dependencies = { "nvim-tree/nvim-web-devicons" },
 		config = function()
+			-- The in-editor browser (html_preview) is a terminal buffer named preview://<page title>
+			local function is_browser()
+				return vim.api.nvim_buf_get_name(0):find("^preview://") ~= nil
+			end
+			local function not_browser()
+				return not is_browser()
+			end
+
 			local mode = {
 				"mode",
 				fmt = function(str)
+					str = is_browser() and "BROWSER" or str
 					return " " .. str
 				end,
 			}
@@ -62,6 +71,14 @@ return {
 				"filename",
 				file_status = true,
 				path = 0,
+				cond = not_browser,
+			}
+
+			local page_title = {
+				function()
+					return (vim.api.nvim_buf_get_name(0):gsub("^preview://", ""))
+				end,
+				cond = is_browser,
 			}
 
 			local hide_in_width = function()
@@ -105,6 +122,7 @@ return {
 					local total = vim.fn.line("$")
 					return "↑" .. (current - 1) .. " ↓" .. (total - current)
 				end,
+				cond = not_browser,
 			}
 
 			require("lualine").setup({
@@ -118,7 +136,7 @@ return {
 				sections = {
 					lualine_a = { mode },
 					lualine_b = { "branch" },
-					lualine_c = { filename },
+					lualine_c = { filename, page_title },
 					lualine_x = {
 						diagnostics,
 						diff,
@@ -150,14 +168,14 @@ return {
 						{ "encoding", cond = hide_in_width },
 						{ "filetype", cond = hide_in_width },
 					},
-					lualine_y = { lines_from_edges, "location" },
-					lualine_z = { "progress" },
+					lualine_y = { lines_from_edges, { "location", cond = not_browser } },
+					lualine_z = { { "progress", cond = not_browser } },
 				},
 				inactive_sections = {
 					lualine_a = {},
 					lualine_b = {},
-					lualine_c = { { "filename", path = 0 } },
-					lualine_x = { { "location", padding = 0 } },
+					lualine_c = { { "filename", path = 0, cond = not_browser }, page_title },
+					lualine_x = { { "location", padding = 0, cond = not_browser } },
 					lualine_y = {},
 					lualine_z = {},
 				},

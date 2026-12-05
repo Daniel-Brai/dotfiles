@@ -450,6 +450,14 @@ local function create_window()
 		end,
 	})
 	vim.bo[buf].scrollback = 1
+	-- Ctrl+= and Ctrl+0 have no plain terminal encoding, so they never reach on_input. Neovim still
+	-- sees them (kitty keyboard protocol), so forward them as the browser's zoom in / out / reset.
+	local ctrl = { shift = false, alt = false, ctrl = true, super = false }
+	for lhs, name in pairs({ ["<C-=>"] = "=", ["<C-+>"] = "=", ["<C-->"] = "-", ["<C-0>"] = "0" }) do
+		vim.keymap.set("t", lhs, function()
+			key(name, nil, ctrl)
+		end, { buffer = buf, desc = "Browser zoom " .. name })
+	end
 	pcall(vim.api.nvim_buf_set_name, buf, "preview://loading")
 	local wo = vim.wo[win]
 	wo.number = false
@@ -473,7 +481,53 @@ local function create_window()
 	return win, buf, chan
 end
 
+-- The wheel over the browser while another window has focus: Neovim would scroll the browser's
+-- window, sliding the image out of place. Scroll the page instead, like any desktop app does for
+-- whatever is under the pointer, and scroll other windows as usual.
+local WHEEL = {
+	["<ScrollWheelUp>"] = "scrollup",
+	["<ScrollWheelDown>"] = "scrolldown",
+	["<ScrollWheelLeft>"] = "scrollleft",
+	["<ScrollWheelRight>"] = "scrollright",
+}
+local wheel_mapped = false
+
+local function map_wheel()
+	if wheel_mapped then
+		return
+	end
+	wheel_mapped = true
+	for lhs, kind in pairs(WHEEL) do
+		vim.keymap.set({ "n", "v", "i" }, lhs, function()
+			local pos = vim.fn.getmousepos()
+			if not view or pos.winid ~= view.win then
+				return vim.keycode(lhs)
+			end
+			local x = (pos.wincol - 1) * view.cell[1] + math.floor(view.cell[1] / 2)
+			local y = (pos.winrow - 1) * view.cell[2] + math.floor(view.cell[2] / 2)
+			send({ type = "mouse", kind = kind, button = "none", mods = no_mods(), x = x, y = y })
+			return ""
+		end, { expr = true, desc = "Scroll the window under the mouse (the page, over the browser)" })
+	end
+end
+
 local function watch(group)
+	map_wheel()
+	-- The image is drawn from the window's first line: keep the window from ever scrolling
+	vim.api.nvim_create_autocmd("WinScrolled", {
+		group = group,
+		pattern = tostring(view.win),
+		callback = function()
+			if view and vim.api.nvim_win_is_valid(view.win) then
+				vim.api.nvim_win_call(view.win, function()
+					local v = vim.fn.winsaveview()
+					if v.topline ~= 1 or v.leftcol ~= 0 then
+						vim.fn.winrestview({ topline = 1, leftcol = 0 })
+					end
+				end)
+			end
+		end,
+	})
 	vim.api.nvim_create_autocmd("WinResized", {
 		group = group,
 		callback = function()

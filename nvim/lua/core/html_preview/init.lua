@@ -14,6 +14,8 @@ local BACKENDS = {
 
 local M = {}
 
+local PREVIEWABLE = { html = true, htm = true, xhtml = true, svg = true }
+
 local state = { server = nil, file = nil, backend = nil }
 
 local function project_root(file)
@@ -45,7 +47,8 @@ function M.stop()
 	state = { server = nil, file = nil, backend = nil }
 end
 
--- Opens the preview, switches it to the current file, or closes it when it already shows this file.
+-- Opens the preview, switches it to the current file, or closes it when it already shows this
+-- file or the current file can't be previewed.
 function M.toggle(kind)
 	local backend = BACKENDS[kind]
 	local file = uv.fs_realpath(vim.api.nvim_buf_get_name(0))
@@ -55,6 +58,17 @@ function M.toggle(kind)
 	end
 	if not file then
 		vim.notify("HTML preview: save the file first", vim.log.levels.WARN)
+		return
+	end
+	-- Only HTML and Markdown can be previewed. From any other file (a .v, a .lua ...) the key
+	-- closes an open preview instead of pointing the browser at something it would show blank.
+	local ext = vim.fn.fnamemodify(file, ":e"):lower()
+	if not (PREVIEWABLE[ext] or markdown.is_markdown(ext)) then
+		if state.backend then
+			M.stop()
+		else
+			vim.notify("HTML preview: only HTML and Markdown files can be previewed", vim.log.levels.INFO)
+		end
 		return
 	end
 	if state.backend == kind and state.file == file and backend.is_open() then
